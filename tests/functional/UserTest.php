@@ -2794,6 +2794,41 @@ class UserTest extends DbTestCase
         $this->assertEquals($profiles_id, $user->fields['profiles_id']);
     }
 
+    public function testReapplyRightRulesReportsDiscardedLastSuperAdminDisabling()
+    {
+        $this->login();
+        $root_entity_id = $this->getTestRootEntity(true);
+        $super_admin_id = getItemByTypeName(\Profile::class, 'Super-Admin', true);
+
+        // Rule that disables the user
+        $user = $this->createUserMatchingRightRule(
+            __FUNCTION__,
+            [
+                'is_active'     => 1,
+                '_profiles_id'  => $super_admin_id,
+                '_entities_id'  => $root_entity_id,
+                '_is_recursive' => 1,
+            ],
+            [
+                'is_active' => 0,
+            ]
+        );
+
+        // Make the user the only remaining active super-admin
+        foreach (['glpi', TU_USER, 'jsmith123'] as $name) {
+            $this->updateItem(User::class, getItemByTypeName(User::class, $name, true), ['is_active' => 0]);
+        }
+
+        // Disabling the last super-admin is silently discarded by `prepareInputForUpdate()`: it must be reported
+        $this->assertFalse($user->reapplyRightRules());
+        $this->hasSessionMessages(ERROR, [
+            "Can&#039;t set user as inactive as it is the only remaining super administrator.",
+        ]);
+
+        $this->assertTrue($user->getFromDB($user->getID()));
+        $this->assertEquals(1, $user->fields['is_active']);
+    }
+
     public static function getFriendlyNameFieldsProvider()
     {
         return [

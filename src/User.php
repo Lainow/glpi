@@ -1781,7 +1781,23 @@ class User extends CommonDBTM implements TreeBrowseInterface
             }
         }
 
-        return $changes === [] || $this->update(['id' => $this->getID()] + $changes);
+        if ($changes === []) {
+            return true;
+        }
+
+        if (!$this->update(['id' => $this->getID()] + $changes)) {
+            return false;
+        }
+
+        // `prepareInputForUpdate()` may silently discard some fields (e.g. `is_active` of the last super-admin)
+        // while the update still succeeds: report a failure if a field set by the rules was not persisted.
+        foreach ($changes as $field => $value) {
+            if ($value != $this->fields[$field]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
