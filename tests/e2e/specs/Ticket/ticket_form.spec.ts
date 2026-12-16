@@ -509,18 +509,24 @@ test('Create/update a ticket using a template with readonly fields', async ({ pr
     // eslint-disable-next-line playwright/no-raw-locators -- Input has no accessible label when disabled
     await expect(page.locator('input[name="urgency"]')).toHaveValue('4');
 
-    // Attempt to update the readonly field
+    // Attempt to update the readonly field, through the autosave
+    // eslint-disable-next-line playwright/no-raw-locators -- The fields panel has no accessible role
+    await expect(page.locator('#itil-data')).toHaveAttribute('data-autosave-ready', 'true');
+    const save_response = page.waitForResponse(
+        (resp) => resp.url().includes('/Autosave') && resp.request().method() === 'POST'
+    );
     await page.evaluate(() => {
         const input = document.querySelector('input[name="urgency"]') as HTMLInputElement;
-        if (input) input.value = '1';
+        if (input) {
+            input.value = '1';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
     });
-
-    const save_response = page.waitForResponse(
-        (resp) => resp.url().includes('/front/ticket.form.php') && resp.request().method() === 'POST'
-    );
-    await ticket.getButton('Save').click();
+    const reload = page.waitForEvent('load');
     await save_response;
 
+    // The value enforced by the server differs from the submitted one, so the page is reloaded
+    await reload;
     // eslint-disable-next-line playwright/no-raw-locators -- Input has no accessible label when disabled
     await expect(page.locator('input[name="urgency"]')).toHaveValue('4');
 });

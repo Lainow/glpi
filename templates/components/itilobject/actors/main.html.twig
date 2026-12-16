@@ -317,7 +317,15 @@
 
    // save actors object to dom
    function saveActorsToDom() {
-      $('#_actors').val(JSON.stringify(actors));
+      const input = $('#_actors');
+      const previous_value = input.val();
+      const new_value = JSON.stringify(actors);
+      input.val(new_value);
+
+      // Notify listeners (e.g. autosave) of actual changes, but not on initialization
+      if (previous_value !== '' && previous_value !== new_value) {
+         input.trigger('change');
+      }
    }
    saveActorsToDom();
 </script>

@@ -31,9 +31,9 @@
  */
 
 /**
- * Tests for the UX behavior that hides the global Save button (#right-actions)
+ * Tests for the UX behavior that hides the side panel actions (#right-actions)
  * whenever a timeline answer form is open, to prevent the user from clicking the wrong
- * primary action button. The button must be restored once the form is closed.
+ * action button. The actions must be restored once the form is closed.
  */
 
 import type { Page } from '@playwright/test';
@@ -71,7 +71,7 @@ const form_cases: FormCase[] = [
 ];
 
 for (const { form, block, open } of form_cases) {
-    test(`Save button is hidden while ${form} form is open and restored on close`, async ({ profile, page, api }) => {
+    test(`Side panel actions are hidden while ${form} form is open and restored on close`, async ({ profile, page, api }) => {
         await profile.set(Profiles.SuperAdmin);
         const ticket_id = await api.createItem('Ticket', {
             name: `Test primary action visibility with ${form} form`,
@@ -82,7 +82,7 @@ for (const { form, block, open } of form_cases) {
         const ticket = new TicketPage(page);
         await ticket.goto(ticket_id);
 
-        const right_actions = page.getByTestId('right-actions').getByRole('button', { name: 'Save', exact: true });
+        const right_actions = page.getByTestId('right-actions');
         await expect(right_actions).toBeVisible();
 
         await open(ticket, page);

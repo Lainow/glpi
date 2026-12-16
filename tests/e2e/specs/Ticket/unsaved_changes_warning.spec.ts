@@ -96,43 +96,39 @@ for (const { form, block, open } of warning_cases) {
     });
 }
 
-test('no warning when saving ticket without open timeline form', async ({ profile, page, api }) => {
-    await profile.set(Profiles.SuperAdmin);
-    const ticket_id = await api.createItem('Ticket', {
-        name: 'Test no warning on save',
-        content: 'test',
-        entities_id: getWorkerEntityId(),
+for (const { name, status } of [
+    { name: 'without open timeline form', status: 1 },
+    { name: 'in waiting status', status: 4 },
+]) {
+    test(`no warning when leaving an autosaved ticket ${name}`, async ({ profile, page, api }) => {
+        await profile.set(Profiles.SuperAdmin);
+        const ticket_id = await api.createItem('Ticket', {
+            name: `Test no warning on autosave ${name}`,
+            content: 'test',
+            status: status,
+            entities_id: getWorkerEntityId(),
+        });
+
+        const ticket = new TicketPage(page);
+        await ticket.goto(ticket_id);
+
+        // eslint-disable-next-line playwright/no-raw-locators -- The fields panel has no accessible role
+        await expect(page.locator('#itil-data')).toHaveAttribute('data-autosave-ready', 'true');
+        const save_response = page.waitForResponse(
+            (resp) => resp.url().includes(`/ITILObject/Ticket/${ticket_id}/Autosave`)
+        );
+        await ticket.doSetDropdownValue(ticket.getDropdownByLabel('Urgency'), 'High');
+        expect((await save_response).status()).toBe(200);
+        await expect(page.getByTestId('itil-autosave-status')).toContainText('Saved');
+
+        let navigation_warning_shown = false;
+        page.once('dialog', (dialog) => {
+            navigation_warning_shown = true;
+            void dialog.dismiss();
+        });
+        await page.goto('/front/ticket.php');
+
+        expect(navigation_warning_shown).toBe(false);
+        await expect(page).toHaveURL(/\/front\/ticket\.php/);
     });
-
-    const ticket = new TicketPage(page);
-    await ticket.goto(ticket_id);
-
-    const save_response = page.waitForResponse(
-        (resp) => resp.url().includes('/front/ticket.form.php') && resp.request().method() === 'POST'
-    );
-    await ticket.getButton('Save').click();
-    await save_response;
-
-    await expect(page.getByRole('alert')).toContainText('Item successfully updated');
-});
-
-test('no warning when saving ticket in waiting status', async ({ profile, page, api }) => {
-    await profile.set(Profiles.SuperAdmin);
-    const ticket_id = await api.createItem('Ticket', {
-        name: 'Test no warning on waiting ticket',
-        content: 'test',
-        status: 4,
-        entities_id: getWorkerEntityId(),
-    });
-
-    const ticket = new TicketPage(page);
-    await ticket.goto(ticket_id);
-
-    const save_response = page.waitForResponse(
-        (resp) => resp.url().includes('/front/ticket.form.php') && resp.request().method() === 'POST'
-    );
-    await ticket.getButton('Save').click();
-    await save_response;
-
-    await expect(page.getByRole('alert')).toContainText('Item successfully updated');
-});
+}

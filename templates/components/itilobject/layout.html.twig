@@ -57,6 +57,10 @@
 
 {% set can_have_form = not template_preview %}
 
+{# Fields of the side panel of an existing item are saved as soon as they are modified #}
+{% set can_update_fields = canupdate|default(false) or can_requester|default(false) or canpriority|default(false) or canassign|default(false) or canassigntome|default(false) %}
+{% set autosave_enabled = can_have_form and not item.isNewItem() and not is_helpdesk and not (params['locked'] ?? false) and can_update_fields %}
+
 <div id="itil-object-container" class="mt-n1 {{ collapsed_cls }} {{ expanded_cls }}">
 
     {% if can_have_form and item.isNewItem() %}
